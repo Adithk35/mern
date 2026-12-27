@@ -23,6 +23,15 @@ app.use("/uploads", express.static("uploads"));
 app.use("/auth", require("./routes/authenticationRoutes"));
 app.use("/products", require("./routes/productsRoutes"));
 app.use("/cart", require("./routes/cartRoutes"));
+// Error handling middleware
+app.use((err, req, res, next) => {
+    console.error("SERVER ERROR MESSAGE:", err.message);
+    console.error("SERVER ERROR STACK:", err.stack);
+
+    res.status(500).json({
+        message: err.message || "Internal Server Error"
+    });
+});
 
 mongoose
   .connect(process.env.MONGO_URL)
