@@ -1,95 +1,197 @@
+
 const express = require("express");
 const Product = require("../models/productModels");
 const upload = require("../fileupload/uploadMiddle");
 
 const router = express.Router();
 
+// ===============================
+// ADD PRODUCT WITH CLOUDINARY
+// ===============================
+
 router.post(
   "/add_product",
+
   upload.fields([
     { name: "image", maxCount: 1 },
     { name: "gallery", maxCount: 5 },
   ]),
-  (req, res) => {
-    console.log(req.body);
-    console.log(Date.now());
 
-    console.log("files", req.files);
-    console.log("image file", req.files["image"]);
-    console.log("gallery file", req.files["gallery"]);
+  async (req, res) => {
+    try {
+      console.log("Product Details:", req.body);
+      console.log("Uploaded Files:", req.files);
 
-    const { product_name, price, description } = req.body;
-    const image = req.files["image"][0].path;
+      const { product_name, price, description } = req.body;
 
-    const gallerypath = [];
+      // Check required fields
+      if (!product_name || !price || !description) {
+        return res.status(400).json({
+          message: "Please fill all product details",
+        });
+      }
 
-    for (let i = 0; i < req.files["gallery"].length; i++) {
-      gallerypath.push(req.files["gallery"][i].path);
-    }
+      // Check main image
+      if (!req.files || !req.files.image || !req.files.image[0]) {
+        return res.status(400).json({
+          message: "Product image is required",
+        });
+      }
 
-    console.log(gallerypath);
+      // Get Cloudinary image URL
+      const image = req.files.image[0].path;
 
-    const product = new Product({
-      name: product_name,
-      price,
-      description,
-      image,
-      gallery: gallerypath,
-    });
+      // Get gallery images (optional)
+      const gallerypath = req.files.gallery
+        ? req.files.gallery.map((file) => file.path)
+        : [];
 
-    product
-      .save()
-      .then(() => {
-        res.send("Product added successfuly");
-      })
-      .catch((er) => {
-        console.log(er);
+      console.log("Main Image URL:", image);
+      console.log("Gallery URLs:", gallerypath);
+
+      // Create product
+      const product = new Product({
+        name: product_name,
+        price,
+        description,
+        image,
+        imagePublicId,
+        gallery,
+        galleryPublicIds,
       });
-  },
+
+      // Save to MongoDB
+      await product.save();
+
+      res.status(201).json({
+        message: "Product added successfully",
+        product: product,
+      });
+
+    } catch (er) {
+      console.log("Product Upload Error:", er);
+
+      res.status(500).json({
+        message: "Product upload failed",
+        error: er.message,
+      });
+    }
+  }
 );
 
-router.get("/all_products", (req, res) => {
-  Product.find()
-    .then((products) => {
-      res.send(products);
-    })
-    .catch((er) => {
-      console.log(er);
+
+// ===============================
+// GET ALL PRODUCTS
+// ===============================
+
+router.get("/all_products", async (req, res) => {
+  try {
+    const products = await Product.find();
+
+    res.status(200).json(products);
+
+  } catch (er) {
+    console.log(er);
+
+    res.status(500).json({
+      message: "Unable to fetch products",
+      error: er.message,
     });
+  }
 });
 
-router.post("/get/products/:product_name", (req, res) => {
-  const { product_name } = req.params;
-  const { price } = req.body;
 
-  Product.findOne({ name: product_name, price })
-    .then((product) => {
-      res.send(product);
-    })
-    .catch((er) => {
-      console.log(er);
+// ===============================
+// GET PRODUCT BY NAME AND PRICE
+// ===============================
+
+router.post("/get/products/:product_name", async (req, res) => {
+  try {
+    const { product_name } = req.params;
+    const { price } = req.body;
+
+    const product = await Product.findOne({
+      name: product_name,
+      price,
     });
+
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    res.status(200).json(product);
+
+  } catch (er) {
+    console.log(er);
+
+    res.status(500).json({
+      message: "Unable to find product",
+      error: er.message,
+    });
+  }
 });
 
-router.post("/delete", (req, res) => {
-  Product.findByIdAndDelete(req.body.prod_id)
-    .then(() => {
-      res.send("product deleted successfully");
-    })
-    .catch((er) => {
-      console.log(er);
+
+// ===============================
+// DELETE PRODUCT
+// ===============================
+
+router.post("/delete", async (req, res) => {
+  try {
+    const { prod_id } = req.body;
+
+    const deletedProduct = await Product.findByIdAndDelete(prod_id);
+
+    if (!deletedProduct) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Product deleted successfully",
     });
+
+  } catch (er) {
+    console.log(er);
+
+    res.status(500).json({
+      message: "Unable to delete product",
+      error: er.message,
+    });
+  }
 });
 
-router.get("/getproduct/:id", (req, res) => {
-  Product.findById(req.params.id)
-    .then((product) => {
-      console.log(product);
-      res.send(product);
-    })
-    .catch((er) => {
-      console.log(er);
+
+// ===============================
+// GET PRODUCT BY ID
+// ===============================
+
+router.get("/getproduct/:id", async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    console.log(product);
+
+    res.status(200).json(product);
+
+  } catch (er) {
+    console.log(er);
+
+    res.status(500).json({
+      message: "Unable to fetch product",
+      error: er.message,
     });
+  }
 });
+
 
 module.exports = router;

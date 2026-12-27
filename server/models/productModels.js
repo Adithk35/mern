@@ -5,6 +5,7 @@ const productSchema = new mongoose.Schema({
     price: Number,
     description: String,
     image: String,
+    imagePublicId: String,
     gallery: [String],
 });
 
